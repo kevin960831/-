@@ -13,7 +13,6 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --accent-2: #22c55e;
-      --warn: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
     }
@@ -36,7 +35,7 @@
       justify-content: space-between;
     }
     header h1 { margin: 0; font-size: 1.15rem; }
-    .tournament-bar {
+    .nav-bar, .tournament-bar {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -57,16 +56,40 @@
       border-color: var(--accent);
       font-weight: 700;
     }
+    .nav-btn {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .nav-btn.active {
+      background: var(--accent-2);
+      color: #052e16;
+      border-color: var(--accent-2);
+    }
     main {
       max-width: 1200px;
       margin: 20px auto;
       padding: 0 16px 48px;
+    }
+    .page { display: none; }
+    .page.active { display: block; }
+    .match-layout {
       display: grid;
       grid-template-columns: 360px 1fr;
       gap: 16px;
     }
     @media (max-width: 920px) {
-      main { grid-template-columns: 1fr; }
+      .match-layout { grid-template-columns: 1fr; }
+    }
+    .manage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
     }
     .card {
       background: var(--panel);
@@ -105,19 +128,9 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button.secondary {
-      background: #334155;
-      color: var(--text);
-    }
-    button.success {
-      background: var(--accent-2);
-      color: #052e16;
-    }
-    button.danger {
-      background: var(--danger);
-      color: #fff;
-    }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: #334155; color: var(--text); }
+    button.success { background: var(--accent-2); color: #052e16; }
+    button.danger { background: var(--danger); color: #fff; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .row + .row { margin-top: 8px; }
     .muted { color: var(--muted); font-size: 0.85rem; }
@@ -130,16 +143,8 @@
       border: 1px solid var(--border);
       color: var(--accent);
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.9rem;
-    }
-    th, td {
-      padding: 8px 6px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
     .match-card {
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -154,6 +159,16 @@
     }
     .match-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .match-actions button { padding: 5px 9px; font-size: 0.82rem; }
+    .t-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .t-card.current { border-color: var(--accent); }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -177,577 +192,3 @@
       background: rgba(2, 6, 23, 0.78);
       display: none;
       align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: min(640px, 100%);
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-      max-height: 85vh;
-      overflow: auto;
-    }
-    .podium {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin: 12px 0 16px;
-    }
-    .podium-item {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      text-align: center;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div>
-      <h1>瑞士輪賽制計算機</h1>
-      <div class="muted" id="tournamentMeta">多賽程管理・自動輪數上限・自動跳輪與結算</div>
-    </div>
-    <div class="tournament-bar" id="tournamentTabs"></div>
-  </header>
-
-  <main>
-    <div>
-      <div class="card">
-        <h2>賽程管理</h2>
-        <div class="row">
-          <input id="newTournamentName" placeholder="新賽程名稱（例如：B 組初賽）" />
-          <button onclick="createTournament()">新增</button>
-        </div>
-        <div class="row">
-          <input id="renameTournamentInput" placeholder="重新命名目前賽程" />
-          <button class="secondary" onclick="renameTournament()">改名</button>
-          <button class="danger" onclick="deleteTournament()">刪除</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>參賽者管理 <span class="pill" id="playerCountPill">0 人</span></h2>
-        <div class="row">
-          <input id="playerInput" placeholder="輸入選手/隊伍名稱" onkeydown="if(event.key==='Enter')addPlayer()" />
-          <button onclick="addPlayer()">加入</button>
-        </div>
-        <div class="row">
-          <textarea id="bulkPlayers" placeholder="批量匯入：每行一位選手或隊伍"></textarea>
-        </div>
-        <div class="row">
-          <button class="secondary" onclick="bulkImportPlayers()">批量匯入</button>
-          <button class="secondary" onclick="loadSamplePlayers()">載入 8 人範例</button>
-          <button class="danger" onclick="clearPlayers()">清空</button>
-        </div>
-        <div id="playerList" class="muted" style="margin-top:10px;"></div>
-      </div>
-
-      <div class="card">
-        <h2>輪數與計分設定</h2>
-        <div class="row">
-          <label style="flex:1;">
-            <span class="muted">最大輪數上限（留空或自動依人數計算）</span>
-            <input id="maxRoundsInput" type="number" min="1" max="20" onchange="setMaxRounds(this.value)" />
-          </label>
-        </div>
-        <div class="row" style="margin-top:8px;">
-          <button class="secondary" onclick="resetAutoRounds()">恢復自動輪數</button>
-          <button class="success" onclick="openResultModal()">查看目前/最終結果</button>
-        </div>
-        <div class="muted" id="roundInfoText" style="margin-top:8px;"></div>
-      </div>
-    </div>
-
-    <div>
-      <div class="card">
-        <h2>
-          <span>第 <span id="currentRoundLabel">1</span> 輪對戰表</span>
-          <span class="pill" id="progressPill">0 / 0 完成</span>
-        </h2>
-        <div class="row" style="margin-bottom:12px;">
-          <button onclick="generateCurrentRoundPairings(true)">重新配對本輪</button>
-          <button class="secondary" onclick="resetTournamentMatches()">重設本賽程戰績</button>
-        </div>
-        <div id="matchesContainer"></div>
-      </div>
-
-      <div class="card">
-        <h2>即時排行榜</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>選手 / 隊伍</th>
-              <th>積分</th>
-              <th>戰績 (勝-和-負)</th>
-              <th>Buchholz</th>
-              <th>輪空</th>
-            </tr>
-          </thead>
-          <tbody id="standingsBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </main>
-
-  <div class="modal-backdrop" id="resultModal">
-    <div class="modal">
-      <h2 style="margin-top:0;">比賽結果排行榜</h2>
-      <div class="muted" id="resultSubtitle"></div>
-      <div class="podium" id="podiumBox"></div>
-      <table>
-        <thead>
-          <tr>
-            <th>名次</th>
-            <th>選手 / 隊伍</th>
-            <th>積分</th>
-            <th>戰績</th>
-            <th>Buchholz</th>
-          </tr>
-        </thead>
-        <tbody id="resultTableBody"></tbody>
-      </table>
-      <div class="row" style="margin-top:16px; justify-content:flex-end;">
-        <button class="secondary" onclick="closeResultModal()">關閉</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-
-  <script>
-    const STORAGE_KEY = 'swiss_multi_tournament_v1';
-
-    function uid() {
-      return Math.random().toString(36).slice(2, 9);
-    }
-
-    function calcRecommendedRounds(count) {
-      if (count <= 1) return 1;
-      return Math.ceil(Math.log2(count));
-    }
-
-    function createEmptyTournament(name) {
-      return {
-        id: uid(),
-        name,
-        players: [],
-        rounds: [], // [{ roundNumber, matches: [{ id, p1Id, p2Id, result }] }]
-        customMaxRounds: null,
-        finished: false
-      };
-    }
-
-    let state = loadState();
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.tournaments) && parsed.tournaments.length) {
-            return parsed;
-          }
-        }
-      } catch (_) {}
-      const first = createEmptyTournament('A 組瑞士輪');
-      return { activeId: first.id, tournaments: [first] };
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function getActive() {
-      return state.tournaments.find(t => t.id === state.activeId) || state.tournaments[0];
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => el.classList.remove('show'), 2400);
-    }
-
-    function createTournament() {
-      const input = document.getElementById('newTournamentName');
-      const name = input.value.trim() || `賽程 ${state.tournaments.length + 1}`;
-      const t = createEmptyTournament(name);
-      state.tournaments.push(t);
-      state.activeId = t.id;
-      input.value = '';
-      saveState();
-      render();
-      showToast(`已建立賽程「${name}」`);
-    }
-
-    function renameTournament() {
-      const t = getActive();
-      const input = document.getElementById('renameTournamentInput');
-      const name = input.value.trim();
-      if (!name) return;
-      t.name = name;
-      input.value = '';
-      saveState();
-      render();
-      showToast('已更新賽程名稱');
-    }
-
-    function deleteTournament() {
-      if (state.tournaments.length <= 1) {
-        showToast('至少需要保留一個賽程');
-        return;
-      }
-      const idx = state.tournaments.findIndex(t => t.id === state.activeId);
-      const removed = state.tournaments[idx];
-      state.tournaments.splice(idx, 1);
-      state.activeId = state.tournaments[0].id;
-      saveState();
-      render();
-      showToast(`已刪除「${removed.name}」`);
-    }
-
-    function addPlayer() {
-      const input = document.getElementById('playerInput');
-      const name = input.value.trim();
-      if (!name) return;
-      const t = getActive();
-      t.players.push({ id: uid(), name });
-      input.value = '';
-      t.finished = false;
-      if (t.rounds.length === 0) {
-        generateCurrentRoundPairings(false);
-      }
-      saveState();
-      render();
-    }
-
-    function bulkImportPlayers() {
-      const lines = document.getElementById('bulkPlayers').value
-        .split(/\r?\n/)
-        .map(s => s.trim())
-        .filter(Boolean);
-      if (!lines.length) return;
-      const t = getActive();
-      lines.forEach(name => t.players.push({ id: uid(), name }));
-      document.getElementById('bulkPlayers').value = '';
-      t.finished = false;
-      if (t.rounds.length === 0) {
-        generateCurrentRoundPairings(false);
-      }
-      saveState();
-      render();
-      showToast(`已匯入 ${lines.length} 位參賽者`);
-    }
-
-    function loadSamplePlayers() {
-      const t = getActive();
-      const sample = ['阿龍', '小美', '凱文', '羽澄', '曜宇', '星野', '零式', '蒼穹'];
-      t.players = sample.map(name => ({ id: uid(), name }));
-      t.rounds = [];
-      t.customMaxRounds = null;
-      t.finished = false;
-      generateCurrentRoundPairings(false);
-      saveState();
-      render();
-      showToast('已載入 8 人範例並配對第 1 輪');
-    }
-
-    function clearPlayers() {
-      const t = getActive();
-      t.players = [];
-      t.rounds = [];
-      t.finished = false;
-      saveState();
-      render();
-    }
-
-    function setMaxRounds(val) {
-      const t = getActive();
-      const num = parseInt(val, 10);
-      t.customMaxRounds = Number.isFinite(num) && num >= 1 ? num : null;
-      saveState();
-      render();
-    }
-
-    function resetAutoRounds() {
-      const t = getActive();
-      t.customMaxRounds = null;
-      saveState();
-      render();
-      showToast('已恢復依人數自動計算輪數');
-    }
-
-    function getEffectiveMaxRounds(t) {
-      if (t.customMaxRounds) return t.customMaxRounds;
-      return calcRecommendedRounds(t.players.length);
-    }
-
-    function computeStats(t) {
-      const stats = {};
-      t.players.forEach(p => {
-        stats[p.id] = {
-          id: p.id,
-          name: p.name,
-          points: 0,
-          w: 0,
-          d: 0,
-          l: 0,
-          byes: 0,
-          opponents: new Set(),
-          buchholz: 0
-        };
-      });
-
-      t.rounds.forEach(r => {
-        r.matches.forEach(m => {
-          if (!m.result) return;
-          const s1 = stats[m.p1Id];
-          if (!s1) return;
-          if (!m.p2Id) {
-            s1.points += 3;
-            s1.w += 1;
-            s1.byes += 1;
-            return;
-          }
-          const s2 = stats[m.p2Id];
-          if (!s2) return;
-          s1.opponents.add(m.p2Id);
-          s2.opponents.add(m.p1Id);
-          if (m.result === 'p1') {
-            s1.points += 3; s1.w += 1; s2.l += 1;
-          } else if (m.result === 'p2') {
-            s2.points += 3; s2.w += 1; s1.l += 1;
-          } else if (m.result === 'draw') {
-            s1.points += 1; s2.points += 1;
-            s1.d += 1; s2.d += 1;
-          }
-        });
-      });
-
-      Object.values(stats).forEach(s => {
-        s.buchholz = Array.from(s.opponents).reduce((sum, oppId) => sum + (stats[oppId]?.points || 0), 0);
-      });
-
-      return Object.values(stats).sort((a, b) =>
-        b.points - a.points || b.buchholz - a.buchholz || b.w - a.w || a.name.localeCompare(b.name, 'zh-Hant')
-      );
-    }
-
-    function generateCurrentRoundPairings(notify = true) {
-      const t = getActive();
-      if (t.players.length < 2) {
-        t.rounds = [];
-        return;
-      }
-      const statsList = computeStats(t);
-      const statsMap = Object.fromEntries(statsList.map(s => [s.id, s]));
-      const pool = [...statsList].sort((a, b) => b.points - a.points || a.byes - b.byes);
-      const matches = [];
-      const used = new Set();
-
-      if (pool.length % 2 === 1) {
-        const byeCandidate = [...pool].reverse().find(p => !used.has(p.id));
-        used.add(byeCandidate.id);
-        matches.push({ id: uid(), p1Id: byeCandidate.id, p2Id: null, result: 'p1' });
-      }
-
-      const remaining = pool.filter(p => !used.has(p.id));
-      function backtrack(list) {
-        if (list.length === 0) return [];
-        const a = list[0];
-        const rest = list.slice(1);
-        const ordered = [...rest].sort((x, y) => {
-          const repX = statsMap[a.id].opponents.has(x.id) ? 1 : 0;
-          const repY = statsMap[a.id].opponents.has(y.id) ? 1 : 0;
-          return repX - repY || Math.abs(statsMap[a.id].points - statsMap[x.id].points) - Math.abs(statsMap[a.id].points - statsMap[y.id].points);
-        });
-        for (let i = 0; i < ordered.length; i++) {
-          const b = ordered[i];
-          const next = ordered.filter((_, idx) => idx !== i);
-          const sub = backtrack(next);
-          if (sub) return [[a.id, b.id], ...sub];
-        }
-        return null;
-      }
-
-      const pairs = backtrack(remaining) || [];
-      for (let i = 0; i < remaining.length; i += 2) {
-        if (!pairs.length && remaining[i + 1]) {
-          matches.push({ id: uid(), p1Id: remaining[i].id, p2Id: remaining[i + 1].id, result: null });
-        }
-      }
-      if (pairs.length) {
-        pairs.forEach(([p1Id, p2Id]) => matches.push({ id: uid(), p1Id, p2Id, result: null }));
-      }
-
-      const roundNumber = t.rounds.length === 0 ? 1 : (t.rounds[t.rounds.length - 1].matches.every(m => m.result) ? t.rounds.length + 1 : t.rounds.length);
-      if (roundNumber === t.rounds.length) {
-        t.rounds[roundNumber - 1] = { roundNumber, matches };
-      } else {
-        t.rounds.push({ roundNumber, matches });
-      }
-      if (notify) showToast(`已配對第 ${roundNumber} 輪`);
-    }
-
-    function setMatchResult(roundIdx, matchId, result) {
-      const t = getActive();
-      const round = t.rounds[roundIdx];
-      if (!round) return;
-      const match = round.matches.find(m => m.id === matchId);
-      if (!match) return;
-      match.result = result;
-
-      const allDone = round.matches.every(m => !!m.result);
-      const maxRounds = getEffectiveMaxRounds(t);
-
-      if (allDone && roundIdx === t.rounds.length - 1) {
-        if (round.roundNumber < maxRounds) {
-          generateCurrentRoundPairings(false);
-          saveState();
-          render();
-          showToast(`第 ${round.roundNumber} 輪完成，自動進入第 ${round.roundNumber + 1} 輪！`);
-          return;
-        } else {
-          t.finished = true;
-          saveState();
-          render();
-          openResultModal();
-          return;
-        }
-      }
-
-      saveState();
-      render();
-    }
-
-    function resetTournamentMatches() {
-      const t = getActive();
-      t.rounds = [];
-      t.finished = false;
-      if (t.players.length >= 2) generateCurrentRoundPairings(false);
-      saveState();
-      render();
-      showToast('已重設本賽程戰績');
-    }
-
-    function openResultModal() {
-      const t = getActive();
-      const standings = computeStats(t);
-      const maxRounds = getEffectiveMaxRounds(t);
-      document.getElementById('resultSubtitle').textContent =
-        `${t.name} — 已完成 ${t.rounds.filter(r => r.matches.every(m => m.result)).length} / ${maxRounds} 輪`;
-
-      const podium = document.getElementById('podiumBox');
-      const medals = ['🥇 冠軍', '🥈 亞軍', '🥉 季軍'];
-      podium.innerHTML = [0, 1, 2].map(i => {
-        const p = standings[i];
-        return `<div class="podium-item">
-          <div class="muted">${medals[i]}</div>
-          <div style="font-size:1.05rem;font-weight:700;margin:4px 0;">${p ? escapeHtml(p.name) : '—'}</div>
-          <div class="pill">${p ? `${p.points} 分` : '—'}</div>
-        </div>`;
-      }).join('');
-
-      document.getElementById('resultTableBody').innerHTML = standings.map((s, i) => `
-        <tr>
-          <td>#${i + 1}</td>
-          <td>${escapeHtml(s.name)}</td>
-          <td><strong>${s.points}</strong></td>
-          <td>${s.w}-${s.d}-${s.l}</td>
-          <td>${s.buchholz}</td>
-        </tr>
-      `).join('');
-
-      document.getElementById('resultModal').classList.add('open');
-    }
-
-    function closeResultModal() {
-      document.getElementById('resultModal').classList.remove('open');
-    }
-
-    function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-    }
-
-    function render() {
-      const t = getActive();
-      const maxRounds = getEffectiveMaxRounds(t);
-      const autoRounds = calcRecommendedRounds(t.players.length);
-
-      document.getElementById('tournamentTabs').innerHTML = state.tournaments.map(item => `
-        <button class="tab-btn ${item.id === t.id ? 'active' : ''}" onclick="state.activeId='${item.id}';saveState();render();">
-          ${escapeHtml(item.name)}
-        </button>
-      `).join('');
-
-      document.getElementById('tournamentMeta').textContent =
-        `目前賽程：${t.name}｜人數 ${t.players.length} 人｜建議輪數 ${autoRounds} 輪｜設定上限 ${maxRounds} 輪`;
-
-      document.getElementById('playerCountPill').textContent = `${t.players.length} 人`;
-      document.getElementById('playerList').textContent = t.players.length
-        ? t.players.map(p => p.name).join('、')
-        : '尚未加入參賽者';
-
-      const maxInput = document.getElementById('maxRoundsInput');
-      maxInput.value = t.customMaxRounds ?? maxRounds;
-      document.getElementById('roundInfoText').textContent =
-        t.customMaxRounds ? `手動設定上限：${t.customMaxRounds} 輪` : `自動判斷（⌈log2(N)⌉）：${autoRounds} 輪`;
-
-      const currentRoundIdx = Math.max(0, t.rounds.length - 1);
-      const round = t.rounds[currentRoundIdx];
-      document.getElementById('currentRoundLabel').textContent = round ? round.roundNumber : 1;
-
-      const matchesContainer = document.getElementById('matchesContainer');
-      if (!round || !round.matches.length) {
-        matchesContainer.innerHTML = '<div class="muted">請先加入至少 2 位參賽者以產生對戰表。</div>';
-        document.getElementById('progressPill').textContent = '0 / 0 完成';
-      } else {
-        const doneCount = round.matches.filter(m => !!m.result).length;
-        document.getElementById('progressPill').textContent = `${doneCount} / ${round.matches.length} 完成`;
-        const nameOf = id => t.players.find(p => p.id === id)?.name || '未知';
-        matchesContainer.innerHTML = round.matches.map(m => {
-          if (!m.p2Id) {
-            return `<div class="match-card">
-              <div><strong>${escapeHtml(nameOf(m.p1Id))}</strong> <span class="pill">輪空 Bye（+3 分）</span></div>
-              <span class="muted">已自動登錄</span>
-            </div>`;
-          }
-          return `<div class="match-card">
-            <div>
-              <strong>${escapeHtml(nameOf(m.p1Id))}</strong>
-              <span class="muted"> vs </span>
-              <strong>${escapeHtml(nameOf(m.p2Id))}</strong>
-            </div>
-            <div class="match-actions">
-              <button class="${m.result === 'p1' ? 'success' : 'secondary'}" onclick="setMatchResult(${currentRoundIdx},'${m.id}','p1')">左勝</button>
-              <button class="${m.result === 'draw' ? 'success' : 'secondary'}" onclick="setMatchResult(${currentRoundIdx},'${m.id}','draw')">平手</button>
-              <button class="${m.result === 'p2' ? 'success' : 'secondary'}" onclick="setMatchResult(${currentRoundIdx},'${m.id}','p2')">右勝</button>
-            </div>
-          </div>`;
-        }).join('');
-      }
-
-      const standings = computeStats(t);
-      document.getElementById('standingsBody').innerHTML = standings.map((s, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${escapeHtml(s.name)}</td>
-          <td><strong>${s.points}</strong></td>
-          <td>${s.w}-${s.d}-${s.l}</td>
-          <td>${s.buchholz}</td>
-          <td>${s.byes}</td>
-        </tr>
-      `).join('') || '<tr><td colspan="6" class="muted">尚無排行資料</td></tr>';
-    }
-
-    render();
-  </script>
-</body>
-</html>
