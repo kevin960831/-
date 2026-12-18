@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞士輪賽制計算機 | Swiss-System Tournament Manager</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 動畫效果 */
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-500/20 shrink-0">
+                    <i data-lucide="trophy" class="w-5 h-5"></i>
+                </div>
+                <div class="truncate">
+                    <input type="text" id="tournamentNameInput" 
+                        class="text-lg sm:text-xl font-bold text-slate-800 bg-transparent border-none focus:ring-2 focus:ring-brand-500 rounded px-1 -ml-1 w-full truncate outline-none hover:bg-slate-50 transition"
+                        value="瑞士輪賽制計算機" title="點擊編輯賽事名稱">
+                </div>
+            </div>
+
+            <!-- 頂部快速狀態與操作 -->
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="headerRoundBadge" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-100">
+                    尚未開賽
+                </span>
+                <button onclick="app.openSettingsModal()" class="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition" title="賽制設定與備份">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- 數據摘要卡片列 -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="users" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-medium text-slate-500">參賽隊伍</div>
+                    <div id="statPlayers" class="text-xl font-bold text-slate-800">0</div>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-medium text-slate-500">當前輪次</div>
+                    <div id="statRounds" class="text-xl font-bold text-slate-800">0</div>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-medium text-slate-500">已完成場次</div>
+                    <div id="statMatches" class="text-xl font-bold text-slate-800">0</div>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="award" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-medium text-slate-500">計分規則 (勝/平/負)</div>
+                    <div id="statScoring" class="text-lg font-bold text-slate-800">3 / 1 / 0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 導覽分頁 (Tabs) -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <nav class="flex p-1 bg-slate-200/70 rounded-xl w-full sm:w-auto overflow-x-auto" aria-label="Tabs">
+                <button onclick="app.switchTab('players')" id="tab-players" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition whitespace-nowrap">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    參賽者管理
+                </button>
+                <button onclick="app.switchTab('pairings')" id="tab-pairings" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition whitespace-nowrap">
+                    <i data-lucide="swords" class="w-4 h-4"></i>
+                    對戰與輪次
+                </button>
+                <button onclick="app.switchTab('standings')" id="tab-standings" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition whitespace-nowrap">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    即時排行榜
+                </button>
+            </nav>
+
+            <!-- 主要行動按鈕 -->
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button onclick="app.generateNextRound()" id="btnNextRound" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-brand-500/30 transition active:scale-95">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                    <span>產生下一輪配對</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 分頁內容 1: 參賽者管理 -->
+        <section id="view-players" class="view-section fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左側：新增與批量匯入 -->
+                <div class="space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                        <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4 text-brand-600"></i>
+                            新增參賽者 / 隊伍
+                        </h3>
+                        <form id="addPlayerForm" class="flex gap-2">
+                            <input type="text" id="newPlayerName" placeholder="輸入名稱..." required
+                                class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
+                            <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition shrink-0">
+                                新增
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                        <h3 class="text-base font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <i data-lucide="list-plus" class="w-4 h-4 text-brand-600"></i>
+                            批量匯入名單
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-3">每行輸入一個名稱，系統會自動忽略空白行與重複項目。</p>
+                        <textarea id="bulkImportText" rows="5" placeholder="例如：&#10;選手 A&#10;選手 B&#10;台北紅隊&#10;高雄藍隊"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition mb-3"></textarea>
+                        <div class="flex gap-2">
+                            <button onclick="app.bulkImportPlayers()" class="flex-1 px-4 py-2 bg-brand-50 hover:bg-brand-100 text-brand-700 text-sm font-semibold rounded-xl transition">
+                                匯入名單
+                            </button>
+                            <button onclick="app.loadDemoData()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium rounded-xl transition" title="載入 8 名範例選手">
+                                範例資料
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：參賽者列表 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="text-base font-bold text-slate-800">參賽名單 (<span id="playerCountLabel">0</span>)</h3>
+                        <button onclick="app.confirmClearPlayers()" class="text-xs text-rose-600 hover:text-rose-700 font-medium px-2 py-1 rounded hover:bg-rose-50 transition">
+                            清空所有名單
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto flex-1">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/80 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
+                                    <th class="py-3 px-5 w-16">#</th>
+                                    <th class="py-3 px-5">名稱</th>
+                                    <th class="py-3 px-5 text-center">戰績 (勝-平-負)</th>
+                                    <th class="py-3 px-5 text-center">積分</th>
+                                    <th class="py-3 px-5 text-right w-20">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="playersTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- 由 JS 動態生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="emptyPlayersState" class="p-12 text-center text-slate-400 hidden">
+                        <i data-lucide="users" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                        <p class="text-sm font-medium text-slate-600">目前尚無參賽者</p>
+                        <p class="text-xs mt-1">請在左側新增名單，或點擊「範例資料」快速體驗。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分頁內容 2: 對戰與輪次 -->
+        <section id="view-pairings" class="view-section hidden fade-in">
+            <!-- 輪次選擇器 -->
+            <div id="roundSelectorBar" class="flex items-center gap-2 overflow-x-auto pb-3 mb-4">
+                <!-- 由 JS 動態生成輪次按鈕 -->
+            </div>
+
+            <!-- 當前顯示輪次的操作與對戰表 -->
+            <div id="roundsContainer">
+                <!-- 由 JS 動態生成 -->
+            </div>
+
+            <div id="emptyRoundsState" class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 hidden">
+                <i data-lucide="swords" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                <p class="text-base font-medium text-slate-600">尚未開始任何輪次</p>
+                <p class="text-sm mt-1 mb-5">確保至少有 2 位參賽者後，點擊右上角「產生下一輪配對」即可開賽。</p>
+                <button onclick="app.generateNextRound()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                    立即產生第 1 輪
+                </button>
+            </div>
+        </section>
+
+        <!-- 分頁內容 3: 即時排行榜 -->
+        <section id="view-standings" class="view-section hidden fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+                            即時積分排行榜
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">排序依據：1. 總積分 → 2. Buchholz (對手總分) → 3. OMW% (對手勝率) → 4. 勝場數</p>
+                    </div>
+                    <button onclick="app.copyStandingsToClipboard()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition shrink-0">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        複製文字戰報
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3.5 px-4 sm:px-6 text-center w-16">名次</th>
+                                <th class="py-3.5 px-4">參賽者 / 隊伍</th>
+                                <th class="py-3.5 px-4 text-center">戰績 (勝-平-負)</th>
+                                <th class="py-3.5 px-4 text-center font-bold text-brand-700">總積分</th>
+                                <th class="py-3.5 px-4 text-center" title="所有對手的總積分加總 (常見輔助分)">Buchholz</th>
+                                <th class="py-3.5 px-4 text-center" title="Opponent Match Win % 對手平均得分率">OMW%</th>
+                                <th class="py-3.5 px-4 text-center">輪空次數</th>
+                            </tr>
+                        </thead>
+                        <tbody id="standingsTableBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- 由 JS 動態生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyStandingsState" class="p-12 text-center text-slate-400 hidden">
+                    <i data-lucide="bar-chart-3" class="w-12 h-12 mx-auto mb-3 opacity-40"></i>
+                    <p class="text-sm font-medium text-slate-600">尚無排行資料</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60 mt-auto">
+        資料已自動暫存於瀏覽器 (localStorage) • 瑞士輪賽制計算機
+    </footer>
+
+    <!-- 通知訊息 Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 自訂確認視窗 Modal (取代 alert / confirm) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in">
+            <h3 id="confirmModalTitle" class="text-lg font-bold text-slate-800 mb-2">確認操作</h3>
+            <p id="confirmModalMessage" class="text-sm text-slate-600 mb-6"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="app.closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">取消</button>
+                <button id="confirmModalBtn" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 設定與備份 Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-brand-600"></i>
+                    賽制設定與資料管理
+                </h3>
+                <button onclick="app.closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 space-y-6">
+                <!-- 積分規則 -->
+                <div>
+                    <h4 class="text-sm font-bold text-slate-700 mb-3">自訂積分規則</h4>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">勝場 (Win)</label>
+                            <input type="number" id="settingWinPts" step="0.5" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-center focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">平手 (Draw)</label>
+                            <input type="number" id="settingDrawPts" step="0.5" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-center focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">敗場 (Loss)</label>
+                            <input type="number" id="settingLossPts" step="0.5" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-center focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-2">
+                        <button onclick="app.applyPresetScoring(3,1,0)" class="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition">標準 (3/1/0)</button>
+                        <button onclick="app.applyPresetScoring(1,0.5,0)" class="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition">西洋棋 (1/0.5/0)</button>
+                        <button onclick="app.applyPresetScoring(1,0,0)" class="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition">單純勝敗 (1/0/0)</button>
+                    </div>
+                </div>
+
+                <!-- 備份與還原 -->
+                <div class="pt-4 border-t border-slate-100">
+                    <h4 class="text-sm font-bold text-slate-700 mb-3">資料備份 (JSON)</h4>
+                    <div class="flex gap-2">
+                        <button onclick="app.exportJSON()" class="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            匯出備份
+                        </button>
+                        <label class="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            匯入還原
+                            <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="app.importJSON(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 危險區域 -->
+                <div class="pt-4 border-t border-slate-100">
+                    <h4 class="text-sm font-bold text-rose-600 mb-3">重置賽程</h4>
+                    <div class="flex gap-2">
+                        <button onclick="app.confirmResetMatches()" class="flex-1 px-3 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold rounded-xl transition">
+                            僅清除所有對戰紀錄
+                        </button>
+                        <button onclick="app.confirmResetAll()" class="flex-1 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition">
+                            重置全部資料
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                <button onclick="app.saveSettings()" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition">
+                    儲存設定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 瑞士輪賽制計算機核心邏輯
+         */
+        class SwissTournamentApp {
+            constructor() {
+                this.STORAGE_KEY = 'swiss_tournament_data_v1';
+                this.state = {
+                    name: '瑞士輪賽制計算機',
+                    scoring: { win: 3, draw: 1, loss: 0 },
+                    players: [], // { id, name }
+                    rounds: [],  // [ { number, matches: [ { id, p1, p2, result: null|'p1'|'p2'|'draw'|'bye' } ] } ]
+                    currentTab: 'players',
+                    viewingRoundIndex: -1
+                };
+                this.confirmCallback = null;
+
+                this.init();
+            }
+
+            init() {
+                this.loadFromStorage();
+                this.bindEvents();
+                this.render();
+                lucide.createIcons();
+            }
+
+            bindEvents() {
+                // 賽事名稱更新
+                const nameInput = document.getElementById('tournamentNameInput');
+                nameInput.value = this.state.name;
+                nameInput.addEventListener('change', (e) => {
+                    this.state.name = e.target.value.trim() || '瑞士輪賽制計算機';
+                    e.target.value = this.state.name;
+                    this.saveToStorage();
+                });
+
+                // 新增單一參賽者
+                document.getElementById('addPlayerForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const input = document.getElementById('newPlayerName');
+                    const name = input.value.trim();
+                    if (name) {
+                        this.addPlayer(name);
+                        input.value = '';
+                        input.focus();
+                    }
+                });
+            }
+
+            // 生成唯一 ID
+            generateId() {
+                return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+            }
+
+            // 資料存取
+            saveToStorage() {
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
+                } catch (e) {
+                    console.error('儲存失敗', e);
+                }
+            }
+
+            loadFromStorage() {
+                try {
+                    const saved = localStorage.getItem(this.STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        this.state = { ...this.state, ...parsed };
+                        if (this.state.rounds.length > 0 && this.state.viewingRoundIndex === -1) {
+                            this.state.viewingRoundIndex = this.state.rounds.length - 1;
+                        }
+                    }
+                } catch (e) {
+                    console.error('讀取存檔失敗', e);
+                }
+            }
+
+            // 切換分頁
+            switchTab(tabId) {
+                this.state.currentTab = tabId;
+                this.saveToStorage();
+                this.renderTabs();
+            }
+
+            // 顯示 Toast 提示
+            showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                const colors = {
+                    success: 'bg-emerald-600 text-white',
+                    error: 'bg-rose-600 text-white',
+                    info: 'bg-slate-800 text-white',
+                    warning: 'bg-amber-500 text-white'
+                };
+                toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 pointer-events-auto fade-in`;
+                toast.innerHTML = `<span>${this.escapeHtml(message)}</span>`;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, 2800);
+            }
+
+            // HTML 跳脫防 XSS
+            escapeHtml(str) {
+                if (!str) return '';
+                return String(str).replace(/[&<>"']/g, m => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                })[m]);
+            }
+
+            // 確認 Modal
+            openConfirmModal(title, message, onConfirm, isDanger = false) {
+                document.getElementById('confirmModalTitle').textContent = title;
+                document.getElementById('confirmModalMessage').textContent = message;
+                const btn = document.getElementById('confirmModalBtn');
+                btn.className = `px-4 py-2 text-sm font-semibold text-white rounded-xl transition ${isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700'}`;
+                this.confirmCallback = onConfirm;
+                btn.onclick = () => {
+                    if (this.confirmCallback) this.confirmCallback();
+                    this.closeConfirmModal();
+                };
+                const modal = document.getElementById('confirmModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            closeConfirmModal() {
+                const modal = document.getElementById('confirmModal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                this.confirmCallback = null;
+            }
+
+            // === 參賽者管理 ===
+            addPlayer(name) {
+                if (this.state.players.some(p => p.name === name)) {
+                    this.showToast(`「${name}」已在名單中`, 'warning');
+                    return false;
+                }
+                this.state.players.push({ id: this.generateId(), name });
+                this.saveToStorage();
+                this.render();
+                this.showToast(`已新增「${name}」`, 'success');
+                return true;
+            }
+
+            removePlayer(playerId) {
+                if (this.state.rounds.length > 0) {
+                    this.showToast('賽事已開始，無法直接刪除參賽者。若需調整請先重置賽程。', 'error');
+                    return;
+                }
+                const player = this.state.players.find(p => p.id === playerId);
+                this.state.players = this.state.players.filter(p => p.id !== playerId);
+                this.saveToStorage();
+                this.render();
+                if (player) this.showToast(`已移除「${player.name}」`, 'info');
+            }
+
+            bulkImportPlayers() {
+                const textarea = document.getElementById('bulkImportText');
+                const lines = textarea.value.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                if (lines.length === 0) {
+                    this.showToast('請輸入至少一筆名單', 'warning');
+                    return;
+                }
+                let added = 0;
+                lines.forEach(name => {
+                    if (!this.state.players.some(p => p.name === name)) {
+                        this.state.players.push({ id: this.generateId(), name });
+                        added++;
+                    }
+                });
+                textarea.value = '';
+                this.saveToStorage();
+                this.render();
+                this.showToast(`成功匯入 ${added} 位參賽者`, 'success');
+            }
+
+            loadDemoData() {
+                const demos = ['台北紅隊', '新北藍隊', '桃園黑狼', '台中飛鷹', '台南赤焰', '高雄海浪', '新竹科技', '花蓮山神'];
+                let added = 0;
+                demos.forEach(name => {
+                    if (!this.state.players.some(p => p.name === name)) {
+                        this.state.players.push({ id: this.generateId(), name });
+                        added++;
+                    }
+                });
+                this.saveToStorage();
+                this.render();
+                this.showToast(added > 0 ? `已載入 ${added} 支範例隊伍` : '範例隊伍皆已存在', 'success');
+            }
+
+            confirmClearPlayers() {
+                if (this.state.rounds.length > 0) {
+                    this.showToast('賽事進行中無法清空名單，請至設定中重置賽程。', 'error');
+                    return;
+                }
+                if (this.state.players.length === 0) return;
+                this.openConfirmModal('清空參賽名單', '確定要刪除所有參賽者嗎？此操作無法復原。', () => {
+                    this.state.players = [];
+                    this.saveToStorage();
+                    this.render();
+                    this.showToast('已清空所有名單', 'info');
+                }, true);
+            }
+
+            // === 數據統計與輔助分計算 ===
+            calculateStandings() {
+                const stats = {};
+                const { win, draw, loss } = this.state.scoring;
+
+                // 初始化每位選手統計
+                this.state.players.forEach(p => {
+                    stats[p.id] = {
+                        id: p.id,
+                        name: p.name,
+                        wins: 0,
+                        draws: 0,
+                        losses: 0,
+                        byes: 0,
+                        points: 0,
+                        matchesPlayed: 0,
+                        opponents: [], // 對手 ID 陣列
+                        buchholz: 0,
+                        omw: 0
+                    };
+                });
+
+                // 遍歷所有輪次與場次
+                this.state.rounds.forEach(round => {
+                    round.matches.forEach(m => {
+                        if (!m.result) return; // 尚未登錄結果
+
+                        if (m.result === 'bye') {
+                            const s1 = stats[m.p1];
+                            if (s1) {
+                                s1.byes++;
+                                s1.wins++; // 輪空計為勝場
+                                s1.points += win;
+                            }
+                            return;
+                        }
+
+                        const s1 = stats[m.p1];
+                        const s2 = stats[m.p2];
+                        if (!s1 || !s2) return;
+
+                        s1.matchesPlayed++;
+                        s2.matchesPlayed++;
+                        s1.opponents.push(m.p2);
+                        s2.opponents.push(m.p1);
+
+                        if (m.result === 'p1') {
+                            s1.wins++; s1.points += win;
+                            s2.losses++; s2.points += loss;
+                        } else if (m.result === 'p2') {
+                            s2.wins++; s2.points += win;
+                            s1.losses++; s1.points += loss;
+                        } else if (m.result === 'draw') {
+                            s1.draws++; s1.points += draw;
+                            s2.draws++; s2.points += draw;
+                        }
+                    });
+                });
+
+                // 計算 Buchholz (對手總分) 與 OMW% (對手勝率)
+                Object.values(stats).forEach(s => {
+                    let buchholz = 0;
+                    let omwSum = 0;
+                    s.opponents.forEach(oppId => {
+                        const opp = stats[oppId];
+                        if (opp) {
+                            buchholz += opp.points;
+                            const maxPossible = (opp.matchesPlayed + opp.byes) * win;
+                            const oppWinRate = maxPossible > 0 ? (opp.points / maxPossible) : 0;
+                            // 瑞士輪常見保底 33% 避免極端值，此處採用標準實際比例以求直觀
+                            omwSum += oppWinRate;
+                        }
+                    });
+                    s.buchholz = buchholz;
+                    s.omw = s.opponents.length > 0 ? (omwSum / s.opponents.length) * 100 : 0;
+                });
+
+                // 排序：總積分 -> Buchholz -> OMW% -> 勝場數 -> 名稱
+                return Object.values(stats).sort((a, b) => {
+                    if (b.points !== a.points) return b.points - a.points;
+                    if (b.buchholz !== a.buchholz) return b.buchholz - a.buchholz;
+                    if (Math.abs(b.omw - a.omw) > 0.001) return b.omw - a.omw;
+                    if (b.wins !== a.wins) return b.wins - a.wins;
+                    return a.name.localeCompare(b.name, 'zh-Hant');
+                });
+            }
+
+            // 取得所有已發生過的對戰組合 Set
+            getPlayedPairsSet() {
+                const played = new Set();
+                this.state.rounds.forEach(r => {
+                    r.matches.forEach(m => {
+                        if (m.p1 && m.p2) {
+                            played.add(`${m.p1}-${m.p2}`);
+                            played.add(`${m.p2}-${m.p1}`);
+                        }
+                    });
+                });
+                return played;
+            }
+
+            // === 自動配對演算法 (瑞士輪) ===
+            generateNextRound() {
+                if (this.state.players.length < 2) {
+                    this.showToast('至少需要 2 位參賽者才能產生配對！', 'error');
+                    return;
+                }
+
+                // 檢查上一輪是否還有未完成的比賽
+                if (this.state.rounds.length > 0) {
+                    const lastRound = this.state.rounds[this.state.rounds.length - 1];
+                    const unfinished = lastRound.matches.filter(m => !m.result).length;
+                    if (unfinished > 0) {
+                        this.openConfirmModal(
+                            '尚有未完成的比賽',
+                            `第 ${lastRound.number} 輪還有 ${unfinished} 場比賽未登錄結果。建議先登錄完畢再配對，確定要強制產生下一輪嗎？`,
+                            () => this.executePairing()
+                        );
+                        return;
+                    }
+                }
+
+                this.executePairing();
+            }
+
+            executePairing() {
+                const standings = this.calculateStandings();
+                const playedPairs = this.getPlayedPairsSet();
+                const roundNumber = this.state.rounds.length + 1;
+
+                // 第 1 輪隨機洗牌，之後依排名順序
+                let pool = standings.map(s => ({ ...s }));
+                if (roundNumber === 1) {
+                    for (let i = pool.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [pool[i], pool[j]] = [pool[j], pool[i]];
+                    }
+                }
+
+                const matches = [];
+                let byePlayer = null;
+
+                // 處理奇數人數的輪空 (Bye)：優先找積分最低且輪空次數最少的人
+                if (pool.length % 2 === 1) {
+                    let byeIndex = pool.length - 1;
+                    let minByes = Math.min(...pool.map(p => p.byes));
+                    for (let i = pool.length - 1; i >= 0; i--) {
+                        if (pool[i].byes === minByes) {
+                            byeIndex = i;
+                            break;
+                        }
+                    }
+                    byePlayer = pool.splice(byeIndex, 1)[0];
+                }
+
+                // 回溯配對演算法 (Backtracking)，盡量避免重複對戰
+                const pairResult = this.solvePairing(pool, playedPairs);
+                
+                pairResult.forEach(pair => {
+                    matches.push({
+                        id: this.generateId(),
+                        p1: pair[0].id,
+                        p2: pair[1].id,
+                        result: null
+                    });
+                });
+
+                if (byePlayer) {
+                    matches.push({
+                        id: this.generateId(),
+                        p1: byePlayer.id,
+                        p2: null,
+                        result: 'bye'
+                    });
+                }
+
+                this.state.rounds.push({
+                    number: roundNumber,
+                    matches
+                });
+                this.state.viewingRoundIndex = this.state.rounds.length - 1;
+                this.state.currentTab = 'pairings';
+                this.saveToStorage();
+                this.render();
+                this.showToast(`已成功產生第 ${roundNumber} 輪配對！`, 'success');
+            }
+
+            // 遞迴尋找無重複對戰的最佳配對
+            solvePairing(pool, playedPairs) {
+                if (pool.length === 0) return [];
+                const p1 = pool[0];
+                
+                // 優先嘗試與尚未對戰過的選手配對
+                for (let i = 1; i < pool.length; i++) {
+                    const p2 = pool[i];
+                    if (!playedPairs.has(`${p1.id}-${p2.id}`)) {
+                        const rest = pool.slice(1, i).concat(pool.slice(i + 1));
+                        const sub = this.solvePairing(rest, playedPairs);
+                        if (sub !== null) {
+                            return [[p1, p2], ...sub];
+                        }
+                    }
+                }
+
+                // 若完全無法避免重複對戰（例如輪數大於人數），則退回依序配對
+                const fallbackPairs = [];
+                for (let i = 0; i < pool.length; i += 2) {
+                    fallbackPairs.push([pool[i], pool[i + 1]]);
+                }
+                return fallbackPairs;
+            }
+
+            // 登錄/修改比賽結果
+            setMatchResult(roundIndex, matchId, result) {
+                const round = this.state.rounds[roundIndex];
+                if (!round) return;
+                const match = round.matches.find(m => m.id === matchId);
+                if (!match || match.result === 'bye') return;
+
+                // 若點擊同一個結果則取消選取
+                match.result = (match.result === result) ? null : result;
+                this.saveToStorage();
+                this.renderStats();
+                this.renderRoundView();
+                this.renderStandings();
+            }
+
+            // 刪除最後一輪
+            confirmDeleteLastRound() {
+                if (this.state.rounds.length === 0) return;
+                const lastNum = this.state.rounds[this.state.rounds.length - 1].number;
+                this.openConfirmModal(
+                    `刪除第 ${lastNum} 輪`,
+                    `確定要刪除第 ${lastNum} 輪的所有配對與比賽紀錄嗎？`,
+                    () => {
+                        this.state.rounds.pop();
+                        this.state.viewingRoundIndex = this.state.rounds.length - 1;
+                        this.saveToStorage();
+                        this.render();
+                        this.showToast(`已刪除第 ${lastNum} 輪`, 'info');
+                    },
+                    true
+                );
+            }
+
+            selectRound(index) {
+                this.state.viewingRoundIndex = index;
+                this.saveToStorage();
+                this.renderRoundView();
+            }
+
+            // === 設定與備份 ===
+            openSettingsModal() {
+                document.getElementById('settingWinPts').value = this.state.scoring.win;
+                document.getElementById('settingDrawPts').value = this.state.scoring.draw;
+                document.getElementById('settingLossPts').value = this.state.scoring.loss;
+                const modal = document.getElementById('settingsModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            closeSettingsModal() {
+                const modal = document.getElementById('settingsModal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            applyPresetScoring(w, d, l) {
+                document.getElementById('settingWinPts').value = w;
+                document.getElementById('settingDrawPts').value = d;
+                document.getElementById('settingLossPts').value = l;
+            }
+
+            saveSettings() {
+                const win = parseFloat(document.getElementById('settingWinPts').value) || 0;
+                const draw = parseFloat(document.getElementById('settingDrawPts').value) || 0;
+                const loss = parseFloat(document.getElementById('settingLossPts').value) || 0;
+                this.state.scoring = { win, draw, loss };
+                this.saveToStorage();
+                this.closeSettingsModal();
+                this.render();
+                this.showToast('積分規則已更新', 'success');
+            }
+
+            exportJSON() {
+                const dataStr = JSON.stringify(this.state, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${this.state.name}_備份.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                this.showToast('已匯出 JSON 備份檔案', 'success');
+            }
+
+            importJSON(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const parsed = JSON.parse(e.target.result);
+                        if (!Array.isArray(parsed.players) || !Array.isArray(parsed.rounds)) {
+                            throw new Error('格式不符');
+                        }
+                        this.state = {
+                            ...this.state,
+                            ...parsed,
+                            viewingRoundIndex: parsed.rounds.length - 1
+                        };
+                        document.getElementById('tournamentNameInput').value = this.state.name;
+                        this.saveToStorage();
+                        this.closeSettingsModal();
+                        this.render();
+                        this.showToast('資料還原成功！', 'success');
+                    } catch (err) {
+                        this.showToast('匯入失敗：無效的備份檔案格式', 'error');
+                    }
+                    event.target.value = '';
+                };
+                reader.readAsText(file);
+            }
+
+            confirmResetMatches() {
+                this.closeSettingsModal();
+                this.openConfirmModal(
+                    '清除所有對戰紀錄',
+                    '將會保留參賽名單，但清除所有已產生的輪次與比賽成績。確定嗎？',
+                    () => {
+                        this.state.rounds = [];
+                        this.state.viewingRoundIndex = -1;
+                        this.saveToStorage();
+                        this.render();
+                        this.showToast('已清除所有對戰紀錄', 'info');
+                    },
+                    true
+                );
+            }
+
+            confirmResetAll() {
+                this.closeSettingsModal();
+                this.openConfirmModal(
+                    '重置全部資料',
+                    '這將會清空所有參賽名單、對戰紀錄並恢復預設設定。確定要繼續嗎？',
+                    () => {
+                        this.state = {
+                            name: '瑞士輪賽制計算機',
+                            scoring: { win: 3, draw: 1, loss: 0 },
+                            players: [],
+                            rounds: [],
+                            currentTab: 'players',
+                            viewingRoundIndex: -1
+                        };
+                        document.getElementById('tournamentNameInput').value = this.state.name;
+                        this.saveToStorage();
+                        this.render();
+                        this.showToast('已重置全部資料', 'info');
+                    },
+                    true
+                );
+            }
+
+            copyStandingsToClipboard() {
+                const standings = this.calculateStandings();
+                if (standings.length === 0) return;
+
+                let text = `🏆 【${this.state.name}】即時排行榜\n`;
+                text += `目前輪次：第 ${this.state.rounds.length} 輪\n`;
+                text += `--------------------------------\n`;
+                standings.forEach((s, idx) => {
+                    text += `${idx + 1}. ${s.name} | ${s.points}分 (${s.wins}勝${s.draws}平${s.losses}負) | Buchholz: ${s.buchholz} | OMW: ${s.omw.toFixed(1)}%\n`;
+                });
+
+                // 使用 document.execCommand('copy') 確保相容性
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    this.showToast('已複製文字戰報至剪貼簿！', 'success');
+                } catch (err) {
+                    this.showToast('複製失敗，請手動選取複製', 'error');
+                }
+                document.body.removeChild(textarea);
+            }
+
+            // === 畫面渲染 ===
+            render() {
+                this.renderStats();
+                this.renderTabs();
+                this.renderPlayers();
+                this.renderRoundView();
+                this.renderStandings();
+                lucide.createIcons();
+            }
+
+            renderStats() {
+                const totalPlayers = this.state.players.length;
+                const totalRounds = this.state.rounds.length;
+                let completedMatches = 0;
+                this.state.rounds.forEach(r => {
+                    r.matches.forEach(m => { if (m.result) completedMatches++; });
+                });
+
+                document.getElementById('statPlayers').textContent = totalPlayers;
+                document.getElementById('statRounds').textContent = totalRounds;
+                document.getElementById('statMatches').textContent = completedMatches;
+                document.getElementById('statScoring').textContent = `${this.state.scoring.win} / ${this.state.scoring.draw} / ${this.state.scoring.loss}`;
+                
+                const badge = document.getElementById('headerRoundBadge');
+                if (totalRounds === 0) {
+                    badge.textContent = '尚未開賽';
+                } else {
+                    badge.textContent = `進行至第 ${totalRounds} 輪`;
+                }
+            }
+
+            renderTabs() {
+                const tabs = ['players', 'pairings', 'standings'];
+                tabs.forEach(t => {
+                    const btn = document.getElementById(`tab-${t}`);
+                    const view = document.getElementById(`view-${t}`);
+                    if (t === this.state.currentTab) {
+                        btn.className = 'tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition whitespace-nowrap bg-white text-brand-700 shadow-sm';
+                        view.classList.remove('hidden');
+                    } else {
+                        btn.className = 'tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition whitespace-nowrap text-slate-600 hover:text-slate-900';
+                        view.classList.add('hidden');
+                    }
+                });
+            }
+
+            renderPlayers() {
+                const tbody = document.getElementById('playersTableBody');
+                const emptyState = document.getElementById('emptyPlayersState');
+                document.getElementById('playerCountLabel').textContent = this.state.players.length;
+
+                if (this.state.players.length === 0) {
+                    tbody.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                const standingsMap = {};
+                this.calculateStandings().forEach(s => { standingsMap[s.id] = s; });
+
+                tbody.innerHTML = this.state.players.map((p, idx) => {
+                    const s = standingsMap[p.id] || { wins: 0, draws: 0, losses: 0, points: 0 };
+                    const canDelete = this.state.rounds.length === 0;
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3 px-5 text-slate-400 font-medium">${idx + 1}</td>
+                            <td class="py-3 px-5 font-semibold text-slate-800">${this.escapeHtml(p.name)}</td>
+                            <td class="py-3 px-5 text-center text-slate-600">${s.wins} - ${s.draws} - ${s.losses}</td>
+                            <td class="py-3 px-5 text-center font-bold text-brand-600">${s.points}</td>
+                            <td class="py-3 px-5 text-right">
+                                <button onclick="app.removePlayer('${p.id}')" 
+                                    class="p-1.5 rounded-lg transition ${canDelete ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50' : 'text-slate-200 cursor-not-allowed'}"
+                                    title="${canDelete ? '刪除' : '賽事進行中無法刪除'}">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            renderRoundView() {
+                const selectorBar = document.getElementById('roundSelectorBar');
+                const container = document.getElementById('roundsContainer');
+                const emptyState = document.getElementById('emptyRoundsState');
+
+                if (this.state.rounds.length === 0) {
+                    selectorBar.innerHTML = '';
+                    container.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                // 輪次切換按鈕
+                selectorBar.innerHTML = this.state.rounds.map((r, idx) => {
+                    const isActive = idx === this.state.viewingRoundIndex;
+                    const unfinished = r.matches.filter(m => !m.result).length;
+                    return `
+                        <button onclick="app.selectRound(${idx})" 
+                            class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 border ${isActive ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                            第 ${r.number} 輪
+                            ${unfinished === 0 
+                                ? `<span class="w-2 h-2 rounded-full bg-emerald-400" title="已完成"></span>` 
+                                : `<span class="px-1.5 py-0.5 text-[10px] rounded-full ${isActive ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-700'}">${unfinished} 未完成</span>`
+                            }
+                        </button>
+                    `;
+                }).join('');
+
+                const activeIdx = this.state.viewingRoundIndex;
+                const round = this.state.rounds[activeIdx];
+                if (!round) return;
+
+                const playerMap = {};
+                this.state.players.forEach(p => { playerMap[p.id] = p.name; });
+
+                const isLastRound = activeIdx === this.state.rounds.length - 1;
+
+                let html = `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-base sm:text-lg font-bold text-slate-800">第 ${round.number} 輪對戰表</h3>
+                                <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">共 ${round.matches.length} 桌</span>
+                            </div>
+                            ${isLastRound ? `
+                                <button onclick="app.confirmDeleteLastRound()" class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    刪除此輪
+                                </button>
+                            ` : ''}
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                `;
+
+                round.matches.forEach((m, mIdx) => {
+                    const p1Name = this.escapeHtml(playerMap[m.p1] || '未知');
+                    
+                    if (m.result === 'bye') {
+                        html += `
+                            <div class="p-4 sm:px-6 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 text-xs font-bold flex items-center justify-center shrink-0">桌${mIdx + 1}</span>
+                                    <span class="font-bold text-slate-800">${p1Name}</span>
+                                    <span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">輪空 (Bye)</span>
+                                </div>
+                                <div class="text-xs font-medium text-amber-700">
+                                    自動獲得勝分 (+${this.state.scoring.win})
+                                </div>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    const p2Name = this.escapeHtml(playerMap[m.p2] || '未知');
+                    const p1Win = m.result === 'p1';
+                    const p2Win = m.result === 'p2';
+                    const isDraw = m.result === 'draw';
+
+                    html += `
+                        <div class="p-4 sm:px-6 hover:bg-slate-50/60 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex items-center gap-3 flex-1 min-w-0">
+                                <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 text-xs font-bold flex items-center justify-center shrink-0">桌${mIdx + 1}</span>
+                                <div class="flex-1 flex items-center justify-between sm:justify-start gap-2 sm:gap-4 min-w-0">
+                                    <span class="font-semibold truncate sm:w-40 text-right ${p1Win ? 'text-emerald-700 font-bold' : (p2Win ? 'text-slate-400' : 'text-slate-800')}">
+                                        ${p1Name}
+                                    </span>
+                                    <span class="text-xs font-bold text-slate-300 px-1 shrink-0">VS</span>
+                                    <span class="font-semibold truncate sm:w-40 text-left ${p2Win ? 'text-emerald-700 font-bold' : (p1Win ? 'text-slate-400' : 'text-slate-800')}">
+                                        ${p2Name}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- 結果登錄按鈕群 -->
+                            <div class="grid grid-cols-3 gap-2 shrink-0 sm:w-72">
+                                <button onclick="app.setMatchResult(${activeIdx}, '${m.id}', 'p1')"
+                                    class="px-2 py-2 rounded-xl text-xs font-semibold border transition truncate ${p1Win ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'}">
+                                    主勝
+                                </button>
+                                <button onclick="app.setMatchResult(${activeIdx}, '${m.id}', 'draw')"
+                                    class="px-2 py-2 rounded-xl text-xs font-semibold border transition ${isDraw ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200'}">
+                                    平手
+                                </button>
+                                <button onclick="app.setMatchResult(${activeIdx}, '${m.id}', 'p2')"
+                                    class="px-2 py-2 rounded-xl text-xs font-semibold border transition truncate ${p2Win ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'}">
+                                    客勝
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+                container.innerHTML = html;
+                lucide.createIcons();
+            }
+
+            renderStandings() {
+                const tbody = document.getElementById('standingsTableBody');
+                const emptyState = document.getElementById('emptyStandingsState');
+                const standings = this.calculateStandings();
+
+                if (standings.length === 0) {
+                    tbody.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                tbody.innerHTML = standings.map((s, idx) => {
+                    const rank = idx + 1;
+                    let rankBadge = `<span class="text-slate-500 font-semibold">${rank}</span>`;
+                    if (rank === 1) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 font-bold text-xs">1</span>`;
+                    else if (rank === 2) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-bold text-xs">2</span>`;
+                    else if (rank === 3) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-orange-100 text-orange-800 font-bold text-xs">3</span>`;
+
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition ${rank <= 3 && s.points > 0 ? 'bg-brand-50/20' : ''}">
+                            <td class="py-3.5 px-4 sm:px-6 text-center">${rankBadge}</td>
+                            <td class="py-3.5 px-4 font-bold text-slate-800">${this.escapeHtml(s.name)}</td>
+                            <td class="py-3.5 px-4 text-center text-slate-600 font-medium">${s.wins} - ${s.draws} - ${s.losses}</td>
+                            <td class="py-3.5 px-4 text-center font-bold text-brand-700 text-base">${s.points}</td>
+                            <td class="py-3.5 px-4 text-center text-slate-600">${s.buchholz}</td>
+                            <td class="py-3.5 px-4 text-center text-slate-600">${s.omw.toFixed(1)}%</td>
+                            <td class="py-3.5 px-4 text-center text-slate-400">${s.byes > 0 ? s.byes : '-'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 啟動應用程式
+        const app = new SwissTournamentApp();
+    </script>
+</body>
+</html>
