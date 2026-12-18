@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>瑞士輪賽制計算機 (多賽程版)</title>
+  <title>瑞士輪賽制計算機 (多帳號多賽程版)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -24,6 +24,22 @@
       color: var(--text);
       line-height: 1.5;
     }
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: min(420px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .login-card h1 { margin: 0 0 6px; font-size: 1.35rem; }
     header {
       background: var(--panel-2);
       border-bottom: 1px solid var(--border);
@@ -143,6 +159,7 @@
       border: 1px solid var(--border);
       color: var(--accent);
     }
+    .hidden { display: none !important; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
     .match-card {
@@ -219,118 +236,147 @@
       padding: 12px;
       text-align: center;
     }
+    .recent-users {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
+  <!-- 登入畫面 -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
       <h1>瑞士輪賽制計算機</h1>
-      <div class="muted" id="tournamentMeta">載入中...</div>
+      <div class="muted" style="margin-bottom:16px;">輸入帳號登入，每位使用者擁有獨立的賽程與戰績空間。</div>
+      <div class="row">
+        <input id="loginAccountInput" placeholder="請輸入帳號（例如：kevin、player01）" onkeydown="if(event.key==='Enter')handleLogin()" />
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button style="width:100%;" onclick="handleLogin()">登入進入我的網頁</button>
+      </div>
+      <div id="recentUsersBox" class="recent-users"></div>
+      <div class="muted" style="margin-top:14px;font-size:0.78rem;">
+        ※ 資料依帳號分開儲存於瀏覽器 localStorage，同一裝置可隨時切換帳號且互不干擾。
+      </div>
     </div>
-    <div class="nav-bar">
-      <button class="nav-btn active" id="navMatch" onclick="navigateTo('match')">比賽主頁</button>
-      <button class="nav-btn" id="navTournaments" onclick="navigateTo('tournaments')">賽程管理</button>
-    </div>
-  </header>
+  </div>
 
-  <main>
-    <!-- 頁面 1：比賽主頁 -->
-    <section class="page active" id="page-match">
-      <div class="card">
-        <div class="row" style="justify-content:space-between;">
-          <div class="tournament-bar" id="tournamentTabs"></div>
-          <button class="secondary" onclick="navigateTo('tournaments')">+ 管理 / 新增賽程</button>
-        </div>
+  <!-- 主應用程式 -->
+  <div id="appShell" class="hidden">
+    <header>
+      <div>
+        <h1>瑞士輪賽制計算機 <span class="pill" id="currentUserBadge"></span></h1>
+        <div class="muted" id="tournamentMeta">載入中...</div>
       </div>
+      <div class="nav-bar">
+        <button class="nav-btn active" id="navMatch" onclick="navigateTo('match')">比賽主頁</button>
+        <button class="nav-btn" id="navTournaments" onclick="navigateTo('tournaments')">賽程管理</button>
+        <button class="secondary" onclick="handleLogout()">登出 / 切換帳號</button>
+      </div>
+    </header>
 
-      <div class="match-layout">
-        <div>
-          <div class="card">
-            <h2>參賽者管理 <span class="pill" id="playerCountPill">0 人</span></h2>
-            <div class="row">
-              <input id="playerInput" placeholder="輸入選手/隊伍名稱" onkeydown="if(event.key==='Enter')addPlayer()" />
-              <button onclick="addPlayer()">加入</button>
-            </div>
-            <div class="row">
-              <textarea id="bulkPlayers" placeholder="批量匯入：每行一位選手或隊伍"></textarea>
-            </div>
-            <div class="row">
-              <button class="secondary" onclick="bulkImportPlayers()">批量匯入</button>
-              <button class="secondary" onclick="loadSamplePlayers()">載入 8 人範例</button>
-              <button class="danger" onclick="clearPlayers()">清空</button>
-            </div>
-            <div id="playerList" class="muted" style="margin-top:10px;"></div>
-          </div>
-
-          <div class="card">
-            <h2>輪數設定</h2>
-            <div class="row">
-              <label style="flex:1;">
-                <span class="muted">最大輪數上限</span>
-                <input id="maxRoundsInput" type="number" min="1" max="20" onchange="setMaxRounds(this.value)" />
-              </label>
-            </div>
-            <div class="row" style="margin-top:8px;">
-              <button class="secondary" onclick="resetAutoRounds()">恢復自動輪數</button>
-              <button class="success" onclick="openResultModal()">查看目前/最終結果</button>
-            </div>
-            <div class="muted" id="roundInfoText" style="margin-top:8px;"></div>
+    <main>
+      <!-- 頁面 1：比賽主頁 -->
+      <section class="page active" id="page-match">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div class="tournament-bar" id="tournamentTabs"></div>
+            <button class="secondary" onclick="navigateTo('tournaments')">+ 管理 / 新增賽程</button>
           </div>
         </div>
 
-        <div>
-          <div class="card">
-            <h2>
-              <span>第 <span id="currentRoundLabel">1</span> 輪對戰表</span>
-              <span class="pill" id="progressPill">0 / 0 完成</span>
-            </h2>
-            <div class="row" style="margin-bottom:12px;">
-              <button onclick="generateCurrentRoundPairings(true)">重新配對本輪</button>
-              <button class="secondary" onclick="resetTournamentMatches()">重設本賽程戰績</button>
+        <div class="match-layout">
+          <div>
+            <div class="card">
+              <h2>參賽者管理 <span class="pill" id="playerCountPill">0 人</span></h2>
+              <div class="row">
+                <input id="playerInput" placeholder="輸入選手/隊伍名稱" onkeydown="if(event.key==='Enter')addPlayer()" />
+                <button onclick="addPlayer()">加入</button>
+              </div>
+              <div class="row">
+                <textarea id="bulkPlayers" placeholder="批量匯入：每行一位選手或隊伍"></textarea>
+              </div>
+              <div class="row">
+                <button class="secondary" onclick="bulkImportPlayers()">批量匯入</button>
+                <button class="secondary" onclick="loadSamplePlayers()">載入 8 人範例</button>
+                <button class="danger" onclick="clearPlayers()">清空</button>
+              </div>
+              <div id="playerList" class="muted" style="margin-top:10px;"></div>
             </div>
-            <div id="matchesContainer"></div>
+
+            <div class="card">
+              <h2>輪數設定</h2>
+              <div class="row">
+                <label style="flex:1;">
+                  <span class="muted">最大輪數上限</span>
+                  <input id="maxRoundsInput" type="number" min="1" max="20" onchange="setMaxRounds(this.value)" />
+                </label>
+              </div>
+              <div class="row" style="margin-top:8px;">
+                <button class="secondary" onclick="resetAutoRounds()">恢復自動輪數</button>
+                <button class="success" onclick="openResultModal()">查看目前/最終結果</button>
+              </div>
+              <div class="muted" id="roundInfoText" style="margin-top:8px;"></div>
+            </div>
           </div>
 
-          <div class="card">
-            <h2>即時排行榜</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>選手 / 隊伍</th>
-                  <th>積分</th>
-                  <th>戰績 (勝-和-負)</th>
-                  <th>Buchholz</th>
-                  <th>輪空</th>
-                </tr>
-              </thead>
-              <tbody id="standingsBody"></tbody>
-            </table>
+          <div>
+            <div class="card">
+              <h2>
+                <span>第 <span id="currentRoundLabel">1</span> 輪對戰表</span>
+                <span class="pill" id="progressPill">0 / 0 完成</span>
+              </h2>
+              <div class="row" style="margin-bottom:12px;">
+                <button onclick="generateCurrentRoundPairings(true)">重新配對本輪</button>
+                <button class="secondary" onclick="resetTournamentMatches()">重設本賽程戰績</button>
+              </div>
+              <div id="matchesContainer"></div>
+            </div>
+
+            <div class="card">
+              <h2>即時排行榜</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>選手 / 隊伍</th>
+                    <th>積分</th>
+                    <th>戰績 (勝-和-負)</th>
+                    <th>Buchholz</th>
+                    <th>輪空</th>
+                  </tr>
+                </thead>
+                <tbody id="standingsBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- 頁面 2：獨立賽程管理頁 -->
-    <section class="page" id="page-tournaments">
-      <div class="card">
-        <h2>
-          <span>新增賽程</span>
-          <button class="secondary" onclick="navigateTo('match')">返回比賽主頁</button>
-        </h2>
-        <div class="row">
-          <input id="newTournamentName" placeholder="新賽程名稱（例如：A 組初賽、決鬥王店賽）" onkeydown="if(event.key==='Enter')createTournament()" />
-          <button onclick="createTournament()">建立賽程</button>
+      <!-- 頁面 2：獨立賽程管理頁 -->
+      <section class="page" id="page-tournaments">
+        <div class="card">
+          <h2>
+            <span>新增賽程</span>
+            <button class="secondary" onclick="navigateTo('match')">返回比賽主頁</button>
+          </h2>
+          <div class="row">
+            <input id="newTournamentName" placeholder="新賽程名稱（例如：A 組初賽、決鬥王店賽）" onkeydown="if(event.key==='Enter')createTournament()" />
+            <button onclick="createTournament()">建立賽程</button>
+          </div>
         </div>
-      </div>
 
-      <div class="card">
-        <h2>所有賽程列表</h2>
-        <div class="manage-grid" id="tournamentManageGrid"></div>
-      </div>
-    </section>
-  </main>
+        <div class="card">
+          <h2>所有賽程列表</h2>
+          <div class="manage-grid" id="tournamentManageGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
 
+  <!-- 比賽結果彈窗 -->
   <div class="modal-backdrop" id="resultModal">
     <div class="modal">
       <h2 style="margin-top:0;">比賽結果排行榜</h2>
@@ -357,7 +403,13 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = 'swiss_multi_tournament_v1';
+    const SESSION_KEY = 'swiss_current_user';
+    const USERS_LIST_KEY = 'swiss_known_users';
+    const userStorageKey = (u) => `swiss_user_${u}`;
+
+    let currentUser = null;
+    let state = null;
+    let currentPage = location.hash === '#tournaments' ? 'tournaments' : 'match';
 
     function uid() {
       return Math.random().toString(36).slice(2, 9);
@@ -379,12 +431,24 @@
       };
     }
 
-    let state = loadState();
-    let currentPage = location.hash === '#tournaments' ? 'tournaments' : 'match';
-
-    function loadState() {
+    function getKnownUsers() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(USERS_LIST_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function addKnownUser(account) {
+      const list = getKnownUsers().filter(u => u !== account);
+      list.unshift(account);
+      localStorage.setItem(USERS_LIST_KEY, JSON.stringify(list.slice(0, 8)));
+    }
+
+    function loadUserState(account) {
+      try {
+        const raw = localStorage.getItem(userStorageKey(account));
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.tournaments) && parsed.tournaments.length) {
@@ -392,12 +456,51 @@
           }
         }
       } catch (_) {}
-      const first = createEmptyTournament('A 組瑞士輪');
+      const first = createEmptyTournament(`${account} 的瑞士輪`);
       return { activeId: first.id, tournaments: [first] };
     }
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!currentUser || !state) return;
+      localStorage.setItem(userStorageKey(currentUser), JSON.stringify(state));
+    }
+
+    function handleLogin(presetAccount) {
+      const input = document.getElementById('loginAccountInput');
+      const account = (presetAccount || input.value).trim();
+      if (!account) {
+        showToast('請先輸入帳號');
+        return;
+      }
+      currentUser = account;
+      localStorage.setItem(SESSION_KEY, account);
+      addKnownUser(account);
+      state = loadUserState(account);
+      input.value = '';
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      render();
+      showToast(`歡迎回來，${account}！`);
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      state = null;
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      renderRecentUsers();
+    }
+
+    function renderRecentUsers() {
+      const box = document.getElementById('recentUsersBox');
+      const users = getKnownUsers();
+      if (!users.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = `<span class="muted" style="width:100%;">快速切換帳號：</span>` +
+        users.map(u => `<button class="tab-btn" onclick="handleLogin('${escapeHtml(u).replace(/'/g, "\\'")}')">${escapeHtml(u)}</button>`).join('');
     }
 
     function getActive() {
@@ -411,6 +514,7 @@
     }
 
     window.addEventListener('hashchange', () => {
+      if (!currentUser) return;
       currentPage = location.hash === '#tournaments' ? 'tournaments' : 'match';
       render();
     });
@@ -713,10 +817,13 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      return String(str).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
     function render() {
+      if (!currentUser || !state) return;
+      document.getElementById('currentUserBadge').textContent = `帳號：${currentUser}`;
+
       document.getElementById('page-match').classList.toggle('active', currentPage === 'match');
       document.getElementById('page-tournaments').classList.toggle('active', currentPage === 'tournaments');
       document.getElementById('navMatch').classList.toggle('active', currentPage === 'match');
@@ -813,7 +920,13 @@
       `).join('') || '<tr><td colspan="6" class="muted">尚無排行資料</td></tr>';
     }
 
-    render();
+    // 啟動檢查登入狀態
+    const savedUser = localStorage.getItem(SESSION_KEY);
+    if (savedUser) {
+      handleLogin(savedUser);
+    } else {
+      renderRecentUsers();
+    }
   </script>
 </body>
 </html>
